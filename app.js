@@ -46,15 +46,15 @@ form.addEventListener("submit", (e) => {
 });
 
 const validateForm = () => {
-  const mortgageAmount = mortgageInput.value;
-  const interestRate = interestInput.value;
-  const mortgageTerm = yearsInput.value;
+  const mortgageAmount = Number(mortgageInput.value);
+  const interestRate = Number(interestInput.value);
+  const mortgageTerm = Number(yearsInput.value);
   const mortgageType = getSelectedMortgageType();
 
-  if (!mortgageAmount) {
+  if (mortgageInput.value === "") {
     amountError.textContent = "This field is required";
     formGroup[0].classList.add("error");
-  } else if (mortgageAmount < 0) {
+  } else if (!Number.isFinite(mortgageAmount) || mortgageAmount <= 0) {
     amountError.textContent = "Please enter a positive number";
     formGroup[0].classList.add("error");
   } else {
@@ -62,10 +62,10 @@ const validateForm = () => {
     formGroup[0].classList.remove("error");
   }
 
-  if (!mortgageTerm) {
+  if (yearsInput.value === "") {
     termError.textContent = "This field is required";
     formGroup[1].classList.add("error");
-  } else if (mortgageTerm < 0) {
+  } else if (!Number.isFinite(mortgageTerm) || mortgageTerm <= 0) {
     termError.textContent = "Please enter a positive number";
     formGroup[1].classList.add("error");
   } else {
@@ -73,11 +73,11 @@ const validateForm = () => {
     formGroup[1].classList.remove("error");
   }
 
-  if (!interestRate) {
+  if (interestInput.value === "") {
     interestError.textContent = "This field is required";
     formGroup[2].classList.add("error");
-  } else if (interestRate < 0) {
-    interestError.textContent = "Please enter a positive number";
+  } else if (!Number.isFinite(interestRate) || interestRate < 0) {
+    interestError.textContent = "Please enter zero or a positive number";
     formGroup[2].classList.add("error");
   } else {
     interestError.textContent = "";
@@ -92,17 +92,18 @@ const validateForm = () => {
     formGroup[3].classList.remove("error");
   }
 
-  if (
-    mortgageAmount &&
+  return (
+    mortgageInput.value !== "" &&
+    Number.isFinite(mortgageAmount) &&
     mortgageAmount > 0 &&
-    interestRate &&
-    interestRate > 0 &&
-    mortgageTerm &&
+    interestInput.value !== "" &&
+    Number.isFinite(interestRate) &&
+    interestRate >= 0 &&
+    yearsInput.value !== "" &&
+    Number.isFinite(mortgageTerm) &&
     mortgageTerm > 0 &&
-    mortgageType
-  ) {
-    return true;
-  }
+    Boolean(mortgageType)
+  );
 };
 
 // Types of mortgages= "Repayment" or "Interest-only"
@@ -117,19 +118,26 @@ const calculateMortgage = (
   let monthlyPayment;
   let totalPayment;
   let totalInterest;
+  const numberOfPayments = mortgageTerm * 12;
 
   if (mortgageType === "repayment") {
     const monthlyInterestRate = interestRate / 12 / 100;
-    const numberOfPayments = mortgageTerm * 12;
+
+    // Avoid division by zero when the mortgage has no interest.
     monthlyPayment =
-      (mortgageAmount * monthlyInterestRate) /
-      (1 - Math.pow(1 + monthlyInterestRate, -numberOfPayments));
+      monthlyInterestRate === 0
+        ? mortgageAmount / numberOfPayments
+        : (mortgageAmount * monthlyInterestRate) /
+          (1 - Math.pow(1 + monthlyInterestRate, -numberOfPayments));
+
     totalPayment = monthlyPayment * numberOfPayments;
     totalInterest = totalPayment - mortgageAmount;
   } else if (mortgageType === "interest-only") {
     monthlyPayment = mortgageAmount * (interestRate / 100 / 12);
-    totalPayment = monthlyPayment * mortgageTerm * 12;
-    totalInterest = totalPayment - mortgageAmount;
+    totalInterest = monthlyPayment * numberOfPayments;
+
+    // The principal is still due at the end of an interest-only mortgage.
+    totalPayment = mortgageAmount + totalInterest;
   }
 
   monthlyRepayment.textContent = `£ ${addCommas(monthlyPayment.toFixed(2))}`;
